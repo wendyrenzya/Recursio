@@ -1,5 +1,6 @@
 // Layar battle di DOM, di atas dunia 3D. Logika aturan seluruhnya di engine.mjs.
 import { DATA } from "./data.mjs";
+import { createFx, WARNA } from "./fx.mjs";
 import { createBattle, startRound, beginTurn, act, ulangi, overflowChance, salip, bisaSalip, balapan, batasBalapan, dengar, allowed, alive, party, enemies, byId, tingkat } from "./engine.mjs";
 
 const CSS = `
@@ -15,7 +16,6 @@ const CSS = `
 #bt .foe { width: 46%; max-width: 9em; text-align: center; }
 #bt .card.pick { border-color: #ffd76a; box-shadow: 0 0 0.8em rgba(255,215,106,0.6); cursor: pointer; animation: btPulse 0.9s infinite; }
 #bt .card.down { opacity: 0.3; }
-#bt .card.hit { animation: btShake 0.3s; }
 #bt .blob { height: 4.6em; margin: 0 auto 0.3em; width: 4.6em; border-radius: 50%; position: relative;
             background: radial-gradient(circle at 40% 35%, #fff 0 6%, #7af 14%, #536 55%, transparent 70%); filter: drop-shadow(0 0 0.6em #8cf); animation: btGlitch 1.2s steps(6) infinite; }
 #bt .blob::before, #bt .blob::after { content: ""; position: absolute; inset: 0; border-radius: 50%; mix-blend-mode: screen; }
@@ -34,6 +34,27 @@ const CSS = `
 #bt .pop { position: absolute; left: 50%; top: 20%; transform: translateX(-50%); font-weight: 800; font-size: 1.3em; color: #fff; text-shadow: 0 0.1em 0.3em #000;
            animation: btPop 0.9s forwards; pointer-events: none; }
 #bt .pop.heal { color: #8ff5a8; }
+#bt .pop.crit { font-size: 1.75em; color: #ffe27a; text-shadow: 0 0 0.4em rgba(255,170,40,0.9), 0 0.1em 0.3em #000; }
+#bt .pop.en { color: #8ae7ff; font-size: 0.85em; } #bt .pop.sadar { color: #d7c2ff; font-size: 0.85em; }
+#bt .pop.info { color: #9fe8ff; font-size: 0.85em; letter-spacing: 0.04em; } #bt .pop.bahaya { color: #ff7d98; font-size: 0.9em; letter-spacing: 0.06em; }
+#bt .pop.emas { color: #ffd76a; font-size: 1em; }
+#bt canvas.fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+#bt .blob.gone { visibility: hidden; }
+#bt .card[data-stack="2"] { box-shadow: 0 0 0.7em #45e0ff, inset 0 0 0.5em rgba(69,224,255,0.35); }
+#bt .card[data-stack="3"] { box-shadow: 0 0 1em #ffd76a, inset 0 0 0.7em rgba(255,215,106,0.4); }
+#bt .card[data-stack="4"] { box-shadow: 0 0 1.3em #ff4d6d, inset 0 0 0.9em rgba(255,77,109,0.45); animation: btBuzz 0.12s steps(2) infinite; }
+#bt .cutin { position: absolute; left: -10%; right: -10%; top: 36%; z-index: 3; pointer-events: none; }
+#bt .cutin .band { display: flex; align-items: baseline; justify-content: center; gap: 0.6em; padding: 0.45em 1em;
+  background: linear-gradient(90deg, transparent, var(--c1) 18%, var(--c1) 82%, transparent); box-shadow: 0 0 1.4em var(--c1);
+  border-top: 2px solid var(--c2); border-bottom: 2px solid var(--c2); }
+#bt .cutin .who { font-size: 0.75em; font-weight: 800; color: rgba(20,14,34,0.75); letter-spacing: 0.08em; text-transform: uppercase; }
+#bt .cutin .sk { font-size: 1.45em; font-weight: 800; color: #fff; letter-spacing: 0.04em; text-shadow: 0 0.08em 0.25em rgba(0,0,0,0.45); }
+#bt.glitching { animation: btScreenGlitch 0.4s steps(5); }
+#bt .intent.reveal { animation: btReveal 0.5s steps(6); }
+@keyframes btBuzz { 50% { transform: translate(0.06em, -0.04em); } }
+@keyframes btScreenGlitch { 20% { filter: hue-rotate(70deg) saturate(1.6); transform: translateX(-0.25em); } 40% { transform: translateX(0.3em) skewX(-2deg); }
+  60% { filter: hue-rotate(-50deg) contrast(1.4); transform: translateX(-0.15em); } 80% { transform: translateX(0.1em); } }
+@keyframes btReveal { 0% { opacity: 0; letter-spacing: 0.5em; filter: blur(2px); } 100% { opacity: 1; } }
 #bt .msg { min-height: 2.6em; text-align: center; font-size: 0.8em; line-height: 1.3; padding: 0 0.4em; }
 #bt .party { display: flex; gap: 0.5em; }
 #bt .pc { flex: 1; }
@@ -69,7 +90,6 @@ const CSS = `
 #bt .race .res { min-height: 1.4em; font-weight: 800; }
 #bt .flash { position: absolute; left: 0; right: 0; top: 42%; text-align: center; font-size: 1.6em; font-weight: 800; color: #ff5c8a; text-shadow: 0 0 0.5em #f06; animation: btPop 0.9s forwards; pointer-events: none; z-index: 3; }
 @keyframes btPulse { 50% { transform: scale(1.04); } }
-@keyframes btShake { 25% { transform: translateX(-0.3em); } 75% { transform: translateX(0.3em); } }
 @keyframes btPop { 0% { opacity: 0; transform: translate(-50%, 0.4em); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -1.6em); } }
 #bt .flash { animation-name: btFlash; } @keyframes btFlash { 0% { opacity: 0; transform: scale(0.8); } 20% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0; } }
 @keyframes btGlitch { 0%,100% { transform: translate(0,0); } 20% { transform: translate(-3%,1%) skewX(4deg); } 40% { transform: translate(2%,-1%); } 60% { transform: translate(-1%,0) skewX(-6deg); } 80% { transform: translate(3%,2%); } }
@@ -89,6 +109,7 @@ export function openBattle(host, opts) {
   const dengarBtn = el("button", "dengar", "Dengar");
   root.append(qEl, foesEl, msgEl, partyEl, cmdEl, dengarBtn);
   host.appendChild(root);
+  const fx = createFx(root, speed);
 
   let s, cards = {}, logI = 0, current = null, picking = null;
   const pause = (ms) => wait(ms * speed);
@@ -141,23 +162,284 @@ export function openBattle(host, opts) {
   function flushLog() {
     const lines = s.log.slice(logI); logI = s.log.length;
     if (lines.length) msgEl.textContent = lines.join(" | ");
-    for (const l of lines) if (l.startsWith("Overflow")) { const f = el("div", "flash", "OVERFLOW!"); root.appendChild(f); setTimeout(() => f.remove(), 900); }
   }
 
-  // jalankan aksi lalu tampilkan angka damage atau pulih di kartu yang berubah
-  const doAct = (f, action) => withPops(() => act(s, f, action));
-  function withPops(fn) {
-    const before = Object.fromEntries(s.fighters.map((x) => [x.id, x.hp]));
+  // ================================================================ animasi
+  // Aksi dijalankan di mesin lebih dulu, lalu kejadian di s.fx diputar sebagai animasi.
+  // Bar HP diperbarui saat serangan mengenai, bukan sebelumnya.
+  const doAct = (f, action) => play(() => act(s, f, action));
+  async function play(fn) {
+    const before = new Map(s.fighters.map((x) => [x.id, { hp: x.hp, en: x.en, kes: x.kesadaran }]));
     const out = fn();
-    for (const x of s.fighters) {
-      const d = x.hp - before[x.id];
-      if (!d) continue;
-      const c = cards[x.id], p = el("div", "pop" + (d > 0 ? " heal" : ""), (d > 0 ? "+" : "") + d);
-      c.appendChild(p); setTimeout(() => p.remove(), 900);
-      if (d < 0) { c.classList.remove("hit"); void c.offsetWidth; c.classList.add("hit"); }
+    const evs = s.fx.splice(0), dmg = {};
+    flushLog();
+    for (const e of evs) if (e.k === "kena") dmg[e.t] = (dmg[e.t] || 0) + e.dmg;
+    const groups = [];   // tiap aksi membawa kejadian sesudahnya (kena, retas, bebas, overflow)
+    for (const e of evs) {
+      if (e.k === "aksi" || !groups.length) groups.push({ ev: e.k === "aksi" ? e : null, rest: [] });
+      if (e.k !== "aksi") groups.at(-1).rest.push(e);
     }
-    flushLog(); refresh();
+    for (const g of groups) await aksiFx(g.ev, g.rest);
+    for (const x of s.fighters) {   // pulih, EN, dan kesadaran yang berubah tampil sebagai angka kecil
+      const b = before.get(x.id), heal = x.hp - b.hp + (dmg[x.id] || 0);
+      if (heal > 0) pop(x.id, "+" + heal, "heal");
+      if (x.en > b.en) pop(x.id, `EN +${x.en - b.en}`, "en", 1);
+      if (x.kesadaran != null && x.kesadaran !== b.kes) pop(x.id, `Sadar ${x.kesadaran > b.kes ? "+" : ""}${x.kesadaran - b.kes}`, "sadar", 2);
+    }
+    for (const c of Object.values(cards)) delete c.dataset.stack;
+    refresh();
     return out;
+  }
+
+  const blobOf = (id) => cards[id].querySelector(".blob");
+  const bodyOf = (id) => byId(s, id).side === "musuh" ? blobOf(id) : cards[id];   // bagian yang bergerak
+  const at = (id) => { const r = fx.pos(bodyOf(id)); return { x: r.cx, y: r.cy, r }; };
+  const warnaOf = (f) => (f.side === "party" ? WARNA[f.key] : WARNA[f.tipe] || WARNA.em);
+  function pop(id, text, cls = "", row = 0) {
+    const p = el("div", "pop " + cls, text);
+    if (row) p.style.top = 20 + row * 24 + "%";
+    cards[id].appendChild(p); setTimeout(() => p.remove(), 900);
+  }
+  function bigText(text, color) {
+    const f = el("div", "flash", text);
+    if (color) { f.style.color = color; f.style.textShadow = `0 0 0.5em ${color}`; }
+    root.appendChild(f); setTimeout(() => f.remove(), 900);
+  }
+  // potongan nama skill melintang layar
+  function cutIn(f, nama) {
+    const [c1, c2] = WARNA[f.key];
+    const b = el("div", "cutin", `<div class="band"><span class="who">${f.nama}</span><span class="sk">${nama}</span></div>`);
+    b.style.setProperty("--c1", c1); b.style.setProperty("--c2", c2);
+    root.appendChild(b);
+    fx.anim(b, [
+      { opacity: 0, transform: "translateX(-55%) skewY(-5deg)" },
+      { opacity: 1, transform: "translateX(0) skewY(-5deg)", offset: 0.2 },
+      { opacity: 1, transform: "translateX(3%) skewY(-5deg)", offset: 0.75 },
+      { opacity: 0, transform: "translateX(60%) skewY(-5deg)" },
+    ], 760, { easing: "ease-out" }).then(() => b.remove());
+    return fx.wait(300);
+  }
+  // maju ke arah sasaran lalu kembali; hasil Promise selesai saat kontak
+  function lunge(elm, to, k = 0.35, dur = 480, max = 90) {
+    const me = fx.pos(elm); let dx = (to.x - me.cx) * k, dy = (to.y - me.cy) * k;
+    const m = Math.hypot(dx, dy); if (m > max) { dx *= max / m; dy *= max / m; }
+    fx.anim(elm, [
+      { transform: "translate(0,0) scale(1)" },
+      { transform: `translate(${-dx * 0.2}px,${-dy * 0.2}px) scale(0.95)`, offset: 0.3 },
+      { transform: `translate(${dx}px,${dy}px) scale(1.08)`, offset: 0.5 },
+      { transform: "translate(0,0) scale(1)" },
+    ], dur, { easing: "ease-in-out" });
+    return fx.wait(dur * 0.5);
+  }
+  function struck(t, big) {
+    if (t.side === "musuh") fx.anim(blobOf(t.id), [
+      { transform: "scale(1)", filter: "drop-shadow(0 0 0.6em #8cf) brightness(1)" },
+      { transform: `scale(${big ? 1.3 : 1.18},${big ? 0.72 : 0.84})`, filter: "drop-shadow(0 0 0.9em #fff) brightness(2.6)", offset: 0.2 },
+      { transform: "scale(0.92,1.08) translateX(4%)", offset: 0.55 },
+      { transform: "scale(1)", filter: "drop-shadow(0 0 0.6em #8cf) brightness(1)" },
+    ], big ? 460 : 360);
+    else fx.anim(cards[t.id], [
+      { transform: "translateX(0)", boxShadow: "inset 0 0 0 999px rgba(255,60,90,0)" },
+      { transform: "translateX(-0.35em)", boxShadow: "inset 0 0 0 999px rgba(255,60,90,0.35)", offset: 0.2 },
+      { transform: "translateX(0.3em)", offset: 0.45 }, { transform: "translateX(-0.15em)", offset: 0.7 },
+      { transform: "translateX(0)", boxShadow: "inset 0 0 0 999px rgba(255,60,90,0)" },
+    ], 340);
+  }
+  // satu serangan mengenai: percikan, angka, bar HP turun, dan akibatnya (Sela, tumbang)
+  async function kena(e) {
+    const a = byId(s, e.a), t = byId(s, e.t), c = at(e.t), big = e.depth >= 3 || e.sela;
+    const col = a.side === "party" ? warnaOf(a) : ["#ff4d6d", "#ffb35c"];
+    fx.burst(c.x, c.y, { n: big ? 26 : 16, color: [...col, "#fff"], kind: "streak", speed: big ? 440 : 300, size: 2.6, life: 0.4 });
+    fx.burst(c.x, c.y, { n: 5, color: col[0], size: big ? 20 : 13, speed: 50, life: 0.3 });
+    fx.ring(c.x, c.y, { r1: big ? 74 : 46, color: col[0], dur: 340, w: big ? 5 : 3 });
+    if (t.side === "musuh") fx.burst(c.x, c.y, { n: big ? 16 : 9, kind: "pix", color: ["#45e0ff", "#ff4fd8", "#ffffff"], speed: 170, size: 5, g: 260, life: 0.65, jitter: c.r.w * 0.4 });
+    if (big) { fx.shake(e.depth >= 4 ? 9 : 6); fx.flash("#ffffff", 0.16, 180); }
+    struck(t, big);
+    pop(t.id, "-" + e.dmg, big ? "crit" : "");
+    refresh();
+    if (e.sela) {
+      bigText("SELA!", "#ffd76a");
+      const pp = fx.pos(cards[t.id].querySelector(".pips"));
+      fx.burst(pp.cx, pp.cy, { n: 18, kind: "pix", color: ["#ffd76a", "#ff8fb0"], speed: 200, size: 4, g: 300, life: 0.7, jitter: pp.w * 0.6 });
+    }
+    if (e.ko) await tumbang(t);
+  }
+  async function tumbang(t) {
+    if (t.side === "musuh") {
+      const b = blobOf(t.id), r = fx.pos(b);
+      fx.burst(r.cx, r.cy, { n: 34, kind: "pix", color: ["#45e0ff", "#ff4fd8", "#ffffff", "#8a7bff"], speed: 120, size: 6, g: -120, drag: 2, life: 1.1, jitter: r.w * 0.8 });
+      fx.ring(r.cx, r.cy, { r1: 90, color: "#ff4fd8", dur: 520, w: 3 });
+      await fx.anim(b, [
+        { transform: "scale(1)", opacity: 1 },
+        { transform: "scale(1.25,0.6)", opacity: 1, offset: 0.3 },
+        { transform: "scale(0.2,2.2)", opacity: 0.6, offset: 0.6 },
+        { transform: "scale(1.6,0.04)", opacity: 0 },
+      ], 420, { easing: "steps(7)" });
+      b.classList.add("gone");
+    } else {
+      bigText(`${t.nama} pingsan`, "#ff7d98");
+      await fx.anim(cards[t.id], [{ filter: "grayscale(0) brightness(1)" }, { filter: "grayscale(1) brightness(1.8)", offset: 0.2 }, { filter: "grayscale(1) brightness(0.7)" }], 500);
+    }
+  }
+  async function overflowFx(f, e) {
+    const r = fx.pos(cards[f.id]);
+    bigText("OVERFLOW!");
+    fx.flash("#ff2d55", 0.3, 320); fx.shake(8, 320);
+    fx.burst(r.cx, r.cy, { n: 26, kind: "pix", color: ["#ff4d6d", "#ffd76a", "#ffffff"], speed: 320, size: 6, g: 420, life: 0.8, jitter: r.w * 0.5 });
+    fx.glitch(r, { dur: 380 });
+    struck(f, true);
+    if (e.hang) { await fx.wait(260); pop(f.id, "HANG", "bahaya", 1); }
+    await fx.wait(420);
+  }
+  async function bebasFx(t) {
+    const b = blobOf(t.id), r = fx.pos(b);
+    bigText("Dibebaskan", "#ffd76a");
+    fx.ring(r.cx, r.cy, { r1: 110, color: "#ffd76a", dur: 700, w: 4 });
+    fx.burst(r.cx, r.cy, { n: 30, color: ["#ffd76a", "#fff3c9"], size: 6, speed: 90, g: -160, drag: 1.5, life: 1.2, jitter: r.w });
+    await fx.anim(b, [{ filter: "brightness(1) sepia(0)", opacity: 1 }, { filter: "brightness(2.5) sepia(1)", opacity: 1, offset: 0.4 }, { filter: "brightness(3) sepia(1)", opacity: 0 }], 700);
+    b.classList.add("gone");
+  }
+  async function retasFx(t) {
+    const r = fx.pos(cards[t.id]);
+    fx.glitch(r, { dur: 520 });
+    root.classList.remove("glitching"); void root.offsetWidth; root.classList.add("glitching");
+    setTimeout(() => root.classList.remove("glitching"), 420);
+    pop(t.id, "DIRETAS", "bahaya", 1);
+    await fx.wait(380);
+  }
+
+  async function aksiFx(ev, rest) {
+    const done = new Set(), hits = rest.filter((e) => e.k === "kena");
+    const kenaSemua = async () => { for (const e of hits) { done.add(e); await kena(e); } };
+    const f = ev && byId(s, ev.a);
+    if (f) {
+      const big = f.bos ? 1.35 : 1, [c1, c2] = warnaOf(f), me = at(f.id), tg = ev.t ? at(ev.t) : null;
+      const of = rest.find((e) => e.k === "overflow");
+      switch (ev.jenis) {
+        case "serang":
+          if (f.side === "musuh") {
+            await lunge(blobOf(f.id), tg, 0.3, 460, 70);
+            if (f.tipe === "manusia") { fx.slash(tg.x, tg.y, { r: 40, color: c1, w: 12, angle: -2.6 }); await fx.wait(90); }
+            else await fx.bolt(me, tg, { color: c1, w: 4 * big, amp: 16, dur: 220 });
+            await kenaSemua(); await fx.wait(260);
+            break;
+          }
+          await lunge(cards[f.id], tg);
+          if (of) { done.add(of); await overflowFx(f, of); break; }
+          if (f.key === "kael") {   // Kael memukul: gelombang kejut berlapis
+            for (let i = 0; i < ev.depth; i++) fx.ring(tg.x, tg.y, { r0: 4, r1: 40 + 14 * i, color: i % 2 ? c2 : c1, dur: 360, w: 6 - i, delay: i * 70 });
+            fx.burst(tg.x, tg.y, { n: 10, kind: "streak", color: [c1, c2], speed: 260, size: 3, life: 0.35 });
+          } else for (let i = 0; i < ev.depth; i++)   // Nino menebas, satu sabetan per kedalaman Stack
+            fx.slash(tg.x + (i - 1) * 6, tg.y + (i % 2 ? 6 : -4), { r: 38 + 5 * ev.depth, angle: -2.5 + i * 1.6, sweep: i % 2 ? -2.2 : 2.3, color: i < 2 ? c1 : "#ffd76a", w: 10 + 2 * ev.depth, delay: i * 75 });
+          await fx.wait(90);
+          await kenaSemua(); await fx.wait(220 + 60 * ev.depth);
+          break;
+        case "mengisi": {
+          const b = blobOf(f.id);
+          fx.converge(me.x, me.y, { n: 14, r: 70 * big, color: "#45e0ff", dur: 560 });
+          fx.converge(me.x, me.y, { n: 10, r: 55 * big, color: "#ff4fd8", dur: 560, delay: 80 });
+          fx.ring(me.x, me.y, { r0: 70 * big, r1: 6, color: "#ff4fd8", dur: 560, w: 2 });
+          fx.anim(b, [{ transform: "scale(1)" }, { transform: `scale(${1 + 0.06 * ev.depth})`, offset: 0.8 }, { transform: "scale(1)" }], 620);
+          await fx.wait(520);
+          pop(f.id, `Stack ${ev.depth}`, "info");
+          await fx.wait(220);
+          break;
+        }
+        case "lepas": {
+          const b = blobOf(f.id);
+          fx.converge(me.x, me.y, { n: 18, r: 80 * big, color: "#ff4fd8", dur: 360, size: 6 });
+          await fx.anim(b, [{ transform: "scale(1)" }, { transform: "scale(0.78,1.25)", filter: "brightness(2.2)" }], 340, { easing: "ease-in" });
+          fx.anim(b, [{ transform: "scale(1.35,0.75)" }, { transform: "scale(1)" }], 300);
+          fx.beam(me, tg, { color: "#ff4fd8", w: 18 + 4 * ev.depth * big, dur: 460 });
+          fx.flash("#ff4fd8", 0.22, 300); fx.shake(9 * big, 360);
+          await fx.wait(120); await kenaSemua(); await fx.wait(380);
+          break;
+        }
+        case "retas":
+          fx.anim(blobOf(f.id), [{ filter: "hue-rotate(0)" }, { filter: "hue-rotate(160deg) brightness(1.8)" }, { filter: "hue-rotate(0)" }], 360, { easing: "steps(4)" });
+          await fx.bolt(me, tg, { color: "#ff4fd8", w: 2.5, amp: 7, seg: 12, dur: 240 });
+          fx.glitch(fx.pos(cards[ev.t]), { dur: 260 });
+          await kenaSemua(); await fx.wait(160);
+          break;
+        case "diambil":   // Kael dikuasai entitas menyerang sekutu
+          fx.glitch(fx.pos(cards[f.id]), { dur: 420 });
+          fx.anim(cards[f.id], [{ filter: "hue-rotate(0)" }, { filter: "hue-rotate(200deg) saturate(2)" }, { filter: "hue-rotate(0)" }], 500, { easing: "steps(5)" });
+          await fx.wait(200);
+          await fx.bolt(me, tg, { color: "#8a2be2", w: 4, amp: 12, dur: 240 });
+          await kenaSemua(); await fx.wait(260);
+          break;
+        case "pindai":
+          await cutIn(f, "Pindai");
+          await fx.scan(tg.r, { color: "#62d8ff", dur: 640 });
+          pop(ev.t, `DEF -${DATA.skill.pindai.defTurun}`, "info");
+          await fx.wait(200);
+          break;
+        case "putus_sinyal":
+          await cutIn(f, "Putus Sinyal");
+          if (of) { done.add(of); await overflowFx(f, of); break; }
+          fx.anim(cards[f.id], [{ transform: "scale(1)" }, { transform: "scale(1.05)" }, { transform: "scale(1)" }], 420);
+          fx.wave({ x: me.x, y: me.r.y }, tg, { color: c1, dur: 600, amp: 10 });
+          await fx.wait(370);
+          fx.burst(tg.x, tg.y, { n: 22, kind: "pix", color: [c1, "#45e0ff", "#ffffff"], speed: 260, size: 5, g: 200, life: 0.7, jitter: 30 });
+          await kenaSemua(); await fx.wait(300);
+          break;
+        case "patch": {
+          await cutIn(f, "Patch");
+          for (const p of party(s)) {
+            if (!alive(p)) continue;
+            const r = fx.pos(cards[p.id]);
+            fx.hex(r, { color: WARNA.patch, dur: 620 });
+            for (const ch of ["0", "1", "{", "}"]) fx.burst(r.cx, r.y + r.h, { n: 3, kind: "txt", txt: ch, color: WARNA.patch, size: 12, speed: 40, g: -170, drag: 1, life: 0.9, jitter: r.w * 0.8 });
+          }
+          await fx.wait(640);
+          break;
+        }
+        case "jangkar":
+          await cutIn(f, "Jangkar");
+          if (of) { done.add(of); await overflowFx(f, of); break; }
+          if (ev.t !== f.id) await fx.tether({ x: me.x, y: me.r.y }, { x: tg.x, y: tg.r.y + tg.r.h }, { color: WARNA.emas, dur: 480 });
+          fx.ring(tg.x, tg.y, { r1: 70, color: WARNA.pulih, dur: 520, w: 4 });
+          fx.burst(tg.x, tg.y, { n: 10, kind: "txt", txt: "+", color: WARNA.pulih, size: 16, speed: 50, g: -200, drag: 1, life: 0.9, jitter: tg.r.w * 0.7 });
+          fx.burst(tg.x, tg.y, { n: 14, color: WARNA.pulih, size: 5, speed: 60, g: -150, life: 0.8, jitter: tg.r.w * 0.8 });
+          await fx.wait(420);
+          break;
+        case "tahan_diri":
+          await cutIn(f, "Tahan Diri");
+          fx.converge(me.x, me.y, { n: 20, r: 90, color: WARNA.sadar, dur: 620, size: 6 });
+          fx.anim(cards[f.id], [{ transform: "scale(1)" }, { transform: "scale(0.96)", offset: 0.6 }, { transform: "scale(1.03)", offset: 0.85 }, { transform: "scale(1)" }], 700);
+          await fx.wait(560);
+          fx.ring(me.x, me.y, { r1: 90, color: WARNA.sadar, dur: 460, w: 4 });
+          await fx.wait(220);
+          break;
+        case "bertahan":
+          fx.hex(me.r, { color: WARNA.perisai, dur: 560 });
+          await fx.anim(cards[f.id], [{ transform: "scale(1)" }, { transform: "scale(0.95)", offset: 0.4 }, { transform: "scale(1)" }], 460);
+          break;
+        case "barang": {
+          const it = DATA.item[ev.item], col = it.hp ? WARNA.pulih : it.en ? WARNA.en : WARNA.sadar;
+          if (ev.t !== f.id) await fx.tether({ x: me.x, y: me.r.y }, { x: tg.x, y: tg.r.y }, { color: col, dur: 360 });
+          fx.converge(tg.x, tg.y, { n: 10, r: 50, color: col, dur: 360 });
+          await fx.wait(300);
+          fx.ring(tg.x, tg.y, { r1: 60, color: col, dur: 460, w: 3 });
+          fx.burst(tg.x, tg.y, { n: 16, color: col, size: 5, speed: 70, g: -160, life: 0.8, jitter: tg.r.w * 0.8 });
+          await fx.wait(300);
+          break;
+        }
+        case "mundur":
+          if (ev.ok) {
+            fx.speedLines({ color: "#cfd6ff", dur: 500 });
+            await Promise.all(party(s).map((p) => fx.anim(cards[p.id], [{ transform: "translateY(0)", opacity: 1 }, { transform: "translateY(3em)", opacity: 0 }], 460, { easing: "ease-in", fill: "forwards" })));
+          } else { pop(f.id, "Gagal", "bahaya"); fx.anim(cards[f.id], [{ transform: "translateY(0)" }, { transform: "translateY(0.6em)" }, { transform: "translateY(0)" }], 360); await fx.wait(380); }
+          break;
+      }
+    }
+    for (const e of rest) {   // sisa kejadian yang belum dianimasikan
+      if (done.has(e)) continue;
+      if (e.k === "kena") await kena(e);
+      else if (e.k === "overflow") await overflowFx(byId(s, e.a), e);
+      else if (e.k === "bebas") await bebasFx(byId(s, e.t));
+      else if (e.k === "retas") await retasFx(byId(s, e.t));
+    }
   }
 
   // Balapan: tiga lampu merah, jeda acak 1 sampai 2,5 detik, lalu hijau. Tap sebelum hijau kalah, telat juga kalah.
@@ -221,13 +503,18 @@ export function openBattle(host, opts) {
       const r = ulangi(s, depth, f);
       if (!r.ok) return { depth: r.depth, overflow: true };
       depth = r.depth;
+      // Stack naik: kartu makin bercahaya, cincin energi sesuai kedalaman
+      const c = cards[f.id], p = fx.pos(c), col = ["#ffffff", "#45e0ff", "#ffd76a", "#ff4d6d"][depth - 1];
+      c.dataset.stack = depth;
+      fx.ring(p.cx, p.cy, { r0: p.w * 0.6, r1: 8, color: col, dur: 320, w: 3 });
+      fx.burst(p.cx, p.cy, { n: 8 + depth * 3, color: col, size: 4, speed: 120, life: 0.4, jitter: p.w * 0.6, jitterY: p.h * 0.6 });
     }
   }
 
   async function playerTurn(f, glitch, serbu) {
     if (serbu) {   // bos Serbu ke slot Nino: Balapan dulu, kalah berarti giliran ini batal
       const menang = await adu("Serbu! Balapan");
-      if (!withPops(() => balapan(s, menang))) return;
+      if (!(await play(() => balapan(s, menang)))) return;
     }
     const ok = allowed(s, f), foes = (x) => x.side === "musuh" && alive(x), allies = (x) => x.side === "party" && alive(x);
     const bos = enemies(s).some((e) => e.bos);
@@ -264,8 +551,10 @@ export function openBattle(host, opts) {
       if (v === "bertahan" || v === "mundur") { stopTimer(); return doAct(f, { cmd: v }); }
       if (v === "salip") {   // tidak memakai giliran: menang berarti aksi bos batal dan Nino tetap memilih perintah
         stopTimer(); salip(s); flushLog(); refresh();
+        fx.speedLines({ color: WARNA.nino[1] });
+        await lunge(cards[f.id], { x: root.clientWidth, y: fx.pos(cards[f.id]).cy }, 0.25, 420, 60);
         const menang = await adu("Salip! Balapan");
-        if (!withPops(() => balapan(s, menang))) return;
+        if (!(await play(() => balapan(s, menang)))) return;
         glitch = null;
         continue;
       }
@@ -326,25 +615,49 @@ export function openBattle(host, opts) {
   dengarBtn.addEventListener("pointerdown", (e) => {
     e.stopPropagation();
     if (dengarBtn.disabled) return;
-    if (dengar(s)) { flushLog(); msgEl.textContent = "Kael mendengar bisikan..."; refresh(); }
+    if (dengar(s)) {
+      flushLog(); msgEl.textContent = "Kael mendengar bisikan..."; refresh();
+      const k = fx.pos(cards.kael);
+      fx.arcs(k.cx, k.y, { color: WARNA.sadar, r: k.y * 0.8 });
+      for (const c of foesEl.querySelectorAll(".intent")) { c.classList.remove("reveal"); void c.offsetWidth; c.classList.add("reveal"); }
+    }
   });
+
+  // musuh muncul dengan efek glitch, kartu party naik dari bawah
+  async function masuk() {
+    for (const e of enemies(s)) {
+      const b = blobOf(e.id);
+      fx.anim(b, [
+        { transform: "scale(0.1,2.6)", opacity: 0 }, { transform: "scale(1.5,0.3)", opacity: 1, offset: 0.35 },
+        { transform: "scale(0.85,1.2)", offset: 0.65 }, { transform: "scale(1)", opacity: 1 },
+      ], 620, { easing: "steps(8)" });
+      fx.glitch(fx.pos(b), { dur: 520 });
+    }
+    party(s).forEach((p, i) => fx.anim(cards[p.id], [{ transform: "translateY(2.5em)", opacity: 0 }, { transform: "translateY(0)", opacity: 1 }], 460, { delay: 150 + i * 90, fill: "backwards" }));
+    await pause(900);
+  }
 
   async function loop() {
     build(); refresh();
     msgEl.textContent = enemies(s).map((e) => e.nama).join(" dan ") + " muncul!";
-    await pause(900);
+    await masuk();
     while (!s.over) {
       startRound(s); current = null; refresh();
       let t;
       while (!s.over && (t = beginTurn(s))) {
         current = t.actor; flushLog(); refresh();
-        if (t.auto) { cmdEl.innerHTML = ""; await pause(650); doAct(t.actor, null); await pause(700); }
+        if (t.auto) { cmdEl.innerHTML = ""; await pause(300); await doAct(t.actor, null); await pause(250); }
         else await playerTurn(t.actor, t.glitch, t.balapan);
         if (!s.over) await pause(250);
       }
       flushLog();
     }
     current = null; refresh(); cmdEl.innerHTML = "";
+    if (s.over === "menang") {
+      const w = root.clientWidth, h = root.clientHeight;
+      fx.burst(w / 2, h * 0.4, { n: 40, color: ["#ffd76a", "#fff3c9", "#7dffa8"], size: 6, speed: 360, g: 240, drag: 1.5, life: 1.3 });
+      fx.ring(w / 2, h * 0.4, { r1: w * 0.6, color: "#ffd76a", dur: 700, w: 4 });
+    } else if (s.over === "kalah") fx.flash("#400010", 0.6, 700);
     await pause(500);
     const big = el("div", "big");
     if (s.over === "menang") {
@@ -360,7 +673,7 @@ export function openBattle(host, opts) {
     }));
     big.remove();
     if (v === "retry") return loop();
-    root.remove();
+    fx.dispose(); root.remove();
     return s.over;
   }
   const result = loop();

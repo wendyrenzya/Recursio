@@ -1,5 +1,6 @@
 // Mesin battle Recursio: logika murni tanpa gambar. Dipakai UI dan simulasi.
 // Alur: createBattle -> startRound -> (beginTurn -> [ulangi...] -> act)* -> startRound ... sampai s.over.
+// s.fx: daftar kejadian (aksi, kena, pulih, ...) sebagai data untuk animasi di UI. UI mengosongkannya setelah dibaca.
 import { DATA } from "./data.mjs";
 
 export function mulberry32(seed) {
@@ -18,7 +19,7 @@ export function statAt(key, level) {
 }
 
 export function createBattle({ bab = 1, musuh, party = {}, items = {}, rng = Math.random, d = DATA }) {
-  const s = { d, rng, bab, round: 0, queue: [], log: [], over: null, items: { ...items }, fighters: [] };
+  const s = { d, rng, bab, round: 0, queue: [], log: [], fx: [], over: null, items: { ...items }, fighters: [] };
   for (const key of ["nino", "kael"]) {
     const p = party[key] || {}, level = p.level || 1, st = p.stats || statAt(key, level);
     s.fighters.push({
@@ -40,6 +41,7 @@ export function createBattle({ bab = 1, musuh, party = {}, items = {}, rng = Mat
 }
 
 const log = (s, t) => s.log.push(t);
+const fx = (s, e) => s.fx.push(e);
 export const alive = (f) => f.hp > 0 && !f.bebas;
 export const party = (s) => s.fighters.filter((f) => f.side === "party");
 export const enemies = (s) => s.fighters.filter((f) => f.side === "musuh");
@@ -75,10 +77,12 @@ function hit(s, att, tgt, mult, depth) {
   const dmg = damage(s, att, tgt, mult);
   tgt.hp = Math.max(0, tgt.hp - dmg);
   log(s, `${att.nama} -> ${tgt.nama}: ${dmg}`);
-  if (tgt.side === "musuh" && tgt.depth > 1 && depth >= tgt.depth) {
+  const sela = tgt.side === "musuh" && tgt.depth > 1 && depth >= tgt.depth;
+  if (sela) {
     tgt.depth = 1; tgt.st.hang = true; tgt.intent = null;
     log(s, `Sela! Stack ${tgt.nama} runtuh, Hang`);
   }
+  fx(s, { k: "kena", a: att.id, t: tgt.id, dmg, depth, sela, ko: tgt.hp === 0 });
   if (tgt.side === "party" && att.tipe === "em" && tgt.key === "kael") addKes(s, tgt, -s.d.kesadaran.kenaEM);
   if (tgt.hp === 0) log(s, tgt.side === "party" ? `${tgt.nama} pingsan` : tgt.tipe === "manusia" ? `${tgt.nama} lumpuh` : `${tgt.nama} hilang`);
   return dmg;
@@ -199,6 +203,7 @@ export function act(s, f, action) {
   if (f.side === "musuh") enemyAct(s, f);
   else if (f.st.diambil) {
     const ally = party(s).find((p) => p !== f && alive(p)) || f;
+    fx(s, { k: "aksi", a: f.id, jenis: "diambil", t: ally.id });
     hit(s, f, ally, 0.5, 1);
     if (--f.st.diambil === 0) { f.kesadaran = s.d.kesadaran.pulihSetelahAmbil; log(s, "Kael sadar kembali"); }
   } else partyAct(s, f, action);
@@ -209,19 +214,24 @@ function partyAct(s, f, a) {
   f.st.retas = null;
   const depth = a.depth || 1, mult = s.d.stack.mult[depth - 1];
   const tgt = a.target ? byId(s, a.target) : null;
+  const aksi = (jenis, extra) => fx(s, { k: "aksi", a: f.id, jenis, t: a.target || null, depth, ...extra });
   if (a.cmd === "serang") {
+    aksi("serang");
     if (a.overflow) return overflow(s, f, depth);
     hit(s, f, tgt, mult, depth);
   } else if (a.cmd === "bertahan") {
-    f.st.bertahan = true; f.en = Math.min(s.d.en.max, f.en + s.d.en.bertahan); log(s, `${f.nama} Bertahan`);
+    f.st.bertahan = true; f.en = Math.min(s.d.en.max, f.en + s.d.en.bertahan); log(s, `${f.nama} Bertahan`); aksi("bertahan");
   } else if (a.cmd === "mundur") {
     if (enemies(s).some((e) => e.bos)) return log(s, "Tidak bisa mundur dari bos");
-    if (s.rng() < s.d.mundur) { s.over = "mundur"; log(s, "Berhasil mundur"); } else log(s, "Gagal mundur");
+    const ok = s.rng() < s.d.mundur;
+    aksi("mundur", { ok });
+    if (ok) { s.over = "mundur"; log(s, "Berhasil mundur"); } else log(s, "Gagal mundur");
   } else if (a.cmd === "barang") {
     const it = s.d.item[a.item];
     if (!it || !(s.items[a.item] > 0)) return log(s, "Barang habis");
     s.items[a.item]--;
     const t = tgt || f;
+    aksi("barang", { item: a.item, t: t.id });
     if (it.hp) t.hp = Math.min(t.maxHp, t.hp + it.hp);
     if (it.en) t.en = Math.min(s.d.en.max, t.en + it.en);
     if (it.kesadaran) addKes(s, byId(s, "kael"), it.kesadaran);
@@ -230,20 +240,22 @@ function partyAct(s, f, a) {
     const sk = s.d.skill[a.skill];
     if (!sk || f.en < sk.en) return log(s, "EN kurang");
     f.en -= sk.en;
+    aksi(a.skill);
     if (a.overflow && sk.stack) return overflow(s, f, depth);
     const m = sk.stack ? mult : 1;
     if (a.skill === "putus_sinyal") {
       hit(s, f, tgt, m * (sk.multPerTipe[tgt.tipe] || sk.mult), depth);
-      if (tgt.terkendali && tgt.hp > 0 && tgt.hp < tgt.maxHp * sk.bebasDiBawah) { tgt.bebas = true; log(s, `${tgt.nama} dibebaskan`); }
+      if (tgt.terkendali && tgt.hp > 0 && tgt.hp < tgt.maxHp * sk.bebasDiBawah) { tgt.bebas = true; log(s, `${tgt.nama} dibebaskan`); fx(s, { k: "bebas", t: tgt.id }); }
     } else if (a.skill === "pindai") { tgt.st.defTurun = { n: sk.defTurun, t: sk.durasi }; log(s, `${tgt.nama} dipindai, DEF turun`); }
     else if (a.skill === "patch") { for (const p of party(s)) { p.st.retas = null; p.st.kebalRetas = sk.kebalRetas; } log(s, "Patch: layar bersih"); }
-    else if (a.skill === "jangkar") { const t = tgt || f; if (alive(t)) { const h = Math.round((sk.heal + sk.healPerLevel * f.level) * m); t.hp = Math.min(t.maxHp, t.hp + h); log(s, `Jangkar ${t.nama} +${h}`); } }
+    else if (a.skill === "jangkar") { const t = tgt || f; if (alive(t)) { const h = Math.round((sk.heal + sk.healPerLevel * f.level) * m); t.hp = Math.min(t.maxHp, t.hp + h); log(s, `Jangkar ${t.nama} +${h}`); fx(s, { k: "pulih", t: t.id, hp: h }); } }
     else if (a.skill === "tahan_diri") { addKes(s, f, sk.kesadaran); log(s, "Kael menahan diri"); }
   }
 }
 
 function overflow(s, f, depth) {
   log(s, `Overflow! Aksi ${f.nama} batal`);
+  fx(s, { k: "overflow", a: f.id, depth, hang: depth >= 4 });
   if (depth >= 4) { f.st.hang = true; log(s, `${f.nama} Hang`); }
 }
 
@@ -251,14 +263,15 @@ function enemyAct(s, e) {
   if (!e.intent) planIntent(s, e);
   const { act: a, target } = e.intent;
   e.intent = null;
-  if (a === "mengisi") { e.depth++; log(s, `${e.nama} Mengisi (kedalaman ${e.depth})`); return; }
+  if (a === "mengisi") { e.depth++; log(s, `${e.nama} Mengisi (kedalaman ${e.depth})`); fx(s, { k: "aksi", a: e.id, jenis: a, depth: e.depth }); return; }
   const targets = party(s).filter(alive);
   const t = targets.find((p) => p.id === target) || pick(s, targets);
   if (!t) return;
+  fx(s, { k: "aksi", a: e.id, jenis: a, t: t.id, depth: e.depth });
   if (a === "lepas") { const d = e.depth; e.depth = 1; hit(s, e, t, s.d.stack.mult[d - 1], d); return; }
   if (a === "retas") {
     hit(s, e, t, s.d.retas.damage, 1);
-    if (!t.st.kebalRetas && t.hp > 0) { t.st.retas = pick(s, s.d.bab[s.bab]?.glitch || ["tukar"]); log(s, `Layar ${t.nama} diretas (${t.st.retas})`); }
+    if (!t.st.kebalRetas && t.hp > 0) { t.st.retas = pick(s, s.d.bab[s.bab]?.glitch || ["tukar"]); log(s, `Layar ${t.nama} diretas (${t.st.retas})`); fx(s, { k: "retas", t: t.id }); }
     return;
   }
   hit(s, e, t, 1, 1);

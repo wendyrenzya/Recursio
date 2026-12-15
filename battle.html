@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Recursio | Uji Battle</title>
+<link rel="icon" href="data:,">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  /* Uji layar battle tanpa dunia 3D. Musuh lewat ?musuh=anomali_statis,anomali_statis atau ?musuh=lonjakan_sinyal */
+  html, body { margin: 0; height: 100%; background: #0b0b14; overflow: hidden; }
+  #wrap { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: linear-gradient(#2a3a5a, #1a2236);
+          font-family: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 600; font-size: calc(var(--w, 360px) * 0.043); }
+</style>
+</head>
+<body>
+<div id="wrap"></div>
+<script type="module">
+import { openBattle } from "./battle/ui.mjs";
+import { DATA } from "./battle/data.mjs";
+
+const q = new URLSearchParams(location.search);
+const musuh = (q.get("musuh") || "anomali_statis,anomali_statis").split(",").filter((k) => DATA.musuh[k]);
+const wrap = document.getElementById("wrap");
+function fit() {
+  const w = Math.floor(Math.min(innerWidth, innerHeight * 9 / 16)), h = Math.floor(w * 16 / 9);
+  wrap.style.width = w + "px"; wrap.style.height = h + "px"; wrap.style.setProperty("--w", w + "px");
+}
+addEventListener("resize", fit); fit();
+for (;;) await openBattle(wrap, { bab: Number(q.get("bab")) || 1, musuh, items: { kopi_kaleng: 2, baterai: 1, headset_gaming: 1 } });
+</script>
+</body>
+</html>
