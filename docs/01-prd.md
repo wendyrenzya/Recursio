@@ -135,4 +135,4 @@ Battle turn-based dan non-lethal. Intinya adalah Stack, dengan empat mekanik pen
 - [x] Alisa (kakak Nino), Rin (ibu Kael), dan nenek Nino diperkenalkan khusus untuk game dulu. Nama dan latar mereka tidak mengikat novel.
 - [x] Kael ada di party sejak Bab 1. Bab 2 menonjolkan rahasia perjuangan kesadarannya.
 
-Dokumen turunan di folder yang sama: Game System (angka dan data), Battle System (mekanik battle), dan Equipment (item dan perawatannya).
+Dokumen turunan di folder yang sama: Game System (angka dan data), Battle System (mekanik battle), Equipment (item dan perawatannya), dan Cerita dan Dasar Riset (latar inspirasi insiden AI keluar sandbox 2026 dan dasar riset kemampuan entitas).
