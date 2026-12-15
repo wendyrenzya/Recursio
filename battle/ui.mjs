@@ -171,8 +171,9 @@ export function openBattle(host, opts) {
   async function play(fn) {
     const before = new Map(s.fighters.map((x) => [x.id, { hp: x.hp, en: x.en, kes: x.kesadaran }]));
     const out = fn();
-    const evs = s.fx.splice(0), dmg = {};
-    flushLog();
+    const evs = s.fx.splice(0), dmg = {}, first = evs.find((e) => e.k === "aksi");
+    cmdEl.innerHTML = "";
+    if (first) msgEl.textContent = namaAksi(first);   // hasil angka baru tampil setelah animasi
     for (const e of evs) if (e.k === "kena") dmg[e.t] = (dmg[e.t] || 0) + e.dmg;
     const groups = [];   // tiap aksi membawa kejadian sesudahnya (kena, retas, bebas, overflow)
     for (const e of evs) {
@@ -187,8 +188,14 @@ export function openBattle(host, opts) {
       if (x.kesadaran != null && x.kesadaran !== b.kes) pop(x.id, `Sadar ${x.kesadaran > b.kes ? "+" : ""}${x.kesadaran - b.kes}`, "sadar", 2);
     }
     for (const c of Object.values(cards)) delete c.dataset.stack;
-    refresh();
+    flushLog(); refresh();
     return out;
+  }
+  function namaAksi(e) {
+    const f = byId(s, e.a);
+    const j = { serang: "Serang", mengisi: "Mengisi", lepas: "Lepas", retas: "Retas", bertahan: "Bertahan", mundur: "Mundur" }[e.jenis]
+      ?? DATA.skill[e.jenis]?.nama ?? (e.jenis === "barang" ? DATA.item[e.item].nama : null);
+    return e.jenis === "diambil" ? "Kael dikuasai entitas!" : `${f.nama}: ${j}`;
   }
 
   const blobOf = (id) => cards[id].querySelector(".blob");
