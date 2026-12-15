@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
-  /* Uji layar battle tanpa dunia 3D. Musuh lewat ?musuh=anomali_statis,anomali_statis atau ?musuh=lonjakan_sinyal */
+  /* Uji layar battle tanpa dunia 3D. Musuh lewat ?musuh=anomali_statis,anomali_statis atau ?musuh=lonjakan_sinyal, ?speed=4 memperlambat animasi */
   html, body { margin: 0; height: 100%; background: #0b0b14; overflow: hidden; }
   #wrap { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: linear-gradient(#2a3a5a, #1a2236);
           font-family: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 600; font-size: calc(var(--w, 360px) * 0.043); }
@@ -27,7 +27,7 @@ function fit() {
   wrap.style.width = w + "px"; wrap.style.height = h + "px"; wrap.style.setProperty("--w", w + "px");
 }
 addEventListener("resize", fit); fit();
-for (;;) await openBattle(wrap, { bab: Number(q.get("bab")) || 1, musuh, items: { kopi_kaleng: 2, baterai: 1, headset_gaming: 1 } });
+for (;;) await openBattle(wrap, { bab: Number(q.get("bab")) || 1, musuh, speed: Number(q.get("speed")) || 1, items: { kopi_kaleng: 2, baterai: 1, headset_gaming: 1 } });
 </script>
 </body>
 </html>
