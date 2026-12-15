@@ -10,6 +10,15 @@ export default {
     }
     if (!url.pathname.startsWith(BASE + '/')) return new Response('Not found', { status: 404 });
     url.pathname = url.pathname.slice(BASE.length);
-    return env.ASSETS.fetch(new Request(url, request));
+    const res = await env.ASSETS.fetch(new Request(url, request));
+    // Redirect dari aset (mis. /characters.html ke /characters) harus tetap di bawah /recursio.
+    const loc = res.headers.get('Location');
+    if (!loc) return res;
+    const target = new URL(loc, url);
+    if (target.origin !== url.origin) return res;
+    target.pathname = BASE + target.pathname;
+    const out = new Response(res.body, res);
+    out.headers.set('Location', target.pathname + target.search);
+    return out;
   },
 };
