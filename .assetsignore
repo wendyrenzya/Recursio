@@ -5,3 +5,4 @@ wrangler.toml
 .assetsignore
 assets/gen/src
 tools
+worker.js
